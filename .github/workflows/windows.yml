@@ -43,23 +43,3 @@ jobs:
         env:
           VERSION: ${{ inputs.version || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
-  refresh:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '69d9639ef6f739a6e5845605a3b7fd396f488f6d'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: UpTrack-x64
-      - run: |
-          set -euo pipefail
-          release="repos/$GITHUB_REPOSITORY/releases/501892225"
-          test "$(gh api "$release" --jq .tag_name)" = v0.1.0
-          test "$(gh api "$release" --jq '.assets[] | select(.name=="UpTrack.exe") | .id')" = 962928067
-          gh release upload v0.1.0 UpTrack.exe --repo "$GITHUB_REPOSITORY" --clobber
-          test "$(gh api "$release" --jq '.assets[] | select(.name=="UpTrack.exe") | .digest')" = "sha256:$(sha256sum UpTrack.exe | cut -d' ' -f1)"
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/v0.1.0" -f sha="$GITHUB_SHA" -F force=false
-        env:
-          GH_TOKEN: ${{ github.token }}

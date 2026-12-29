@@ -4,9 +4,9 @@
 
 Hold a key to turn your touchpad into a set of sliders, buttons and custom gestures. Release it to point normally.
 
-[![UpTrack demo showing Left Alt, volume, brightness and a custom circle gesture for playback](brag-output/UpTrack.gif)](brag-output/brag.mp4)
+[![UpTrack demo showing Left Alt, volume, brightness and drawing shapes to trigger custom actions](brag-output/UpTrack-demo.gif)](brag-output/UpTrack-demo.mp4)
 
-[Watch with sound · 15 seconds](brag-output/brag.mp4) · Music by [Sascha Ende](https://ende.app/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt with fade)
+[Watch with sound · 15 seconds](brag-output/UpTrack-demo.mp4) · Music by [Sascha Ende](https://ende.app/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt with fade)
 
 ## Get started
 

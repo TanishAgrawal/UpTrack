@@ -4,14 +4,14 @@
 
 Hold a key to turn your touchpad into a set of sliders, buttons and custom gestures. Release it to point normally.
 
-[![UpTrack demo showing Fn, volume, brightness and a custom circle gesture for playback](brag-output/UpTrack.gif)](brag-output/brag.mp4)
+[![UpTrack demo showing Left Alt, volume, brightness and a custom circle gesture for playback](brag-output/UpTrack.gif)](brag-output/brag.mp4)
 
 [Watch with sound · 15 seconds](brag-output/brag.mp4) · Music by [Sascha Ende](https://ende.app/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt with fade)
 
 ## Get started
 
 1. Download **UpTrack.exe** from [Releases](https://github.com/TanishAgrawal/UpTrack/releases/latest), keep it in a permanent folder and run it. No installer is needed.
-2. Choose **Start tour**. Hold **Fn** (or **Right Ctrl** if Fn is unavailable) before touching the pad. In practice, check that the dot follows your finger.
+2. Choose **Start tour**. Choose your hold key, then hold it before touching the pad. The demo uses **Left Alt**. In practice, check that the dot follows your finger.
 3. Select **Enable**. Slide up or down on the right for volume or on the left for brightness. For buttons and shapes, lift your finger to confirm or release the key first to cancel.
 4. Click a control to edit it, or drag a new one onto the layout. Use **Ctrl+Z** to undo layout changes.
 

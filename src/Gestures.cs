@@ -158,7 +158,9 @@ internal class Stroke {
     public BindingAction Update(double x,double y){
         var p=new Point(x,y);
         if(Path.Count==0 || (p-Path.Last()).Length>.001) {
-            if(Path.Count>=1500) Path.RemoveAt(1);
+            // Only shape recognition needs the full trace. Other controls use the endpoints.
+            if(Zone!="Draw" && Path.Count==2)Path.RemoveAt(1);
+            else if(Path.Count>=1500)Path.RemoveAt(1);
             Path.Add(p);
         }
         Moved|=(Path[0]-p).Length>.022;

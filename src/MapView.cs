@@ -117,6 +117,7 @@ internal sealed partial class MapView : FrameworkElement {
 
     Brush Back,Line,Ink,Muted,Cell,Halo;
     public void ApplyTheme(ResourceDictionary colors){
+        ClearSections();
         Back=(Brush)colors["Paper"];
         Line=(Brush)colors["PadLine"];
         Ink=(Brush)colors["Ink"];
@@ -256,7 +257,24 @@ internal sealed partial class MapView : FrameworkElement {
         if(edge.Plus.Kind=="Seek forward" && edge.Minus.Kind=="Seek back")return "Seek";
         return edge.Minus+"  /  "+edge.Plus;
     }
+    // The overlay layout stays fixed for one hold. Reuse labels between pointer moves.
+    public bool CacheSections;
+    DrawingGroup sections;
+    string cachedZone;
+    int cachedIndex;
+    Size cachedSize;
+    public void ClearSections(){sections=null;}
+    void DrawSections(DrawingContext dc,Layout map,double w,double h,string zone,int index){
+        foreach(string side in Layout.Sections)
+            if(map.Active(side))Section(dc,map,side,Pixels(map.Bounds(side),w,h),zone,index);
+    }
+    #if MEMORY
+    internal static int Frames;
+    #endif
     protected override void OnRender(DrawingContext dc){
+        #if MEMORY
+        if(CacheSections)Frames++;
+        #endif
         sectionGrip=buttonGrip=Rect.Empty;
         double w=ActualWidth,h=ActualHeight;
         if(w<100||h<40)return;
@@ -272,8 +290,14 @@ internal sealed partial class MapView : FrameworkElement {
         int index=Live!=null?Live.Selected:Preview!=null?PreviewIndex:Selected;
         Box(dc,new Rect(1,1,w-2,h-2),Back,Line,11);
         dc.PushTransform(new TranslateTransform(7,7));w-=14;h-=14;
-        foreach(string side in Layout.Sections)
-            if(map.Active(side))Section(dc,map,side,Pixels(map.Bounds(side),w,h),zone,index);
+        if(CacheSections){
+            if(sections==null || cachedZone!=zone || cachedIndex!=index || cachedSize!=RenderSize){
+                sections=new DrawingGroup();
+                using(var context=sections.Open())DrawSections(context,map,w,h,zone,index);
+                cachedZone=zone;cachedIndex=index;cachedSize=RenderSize;
+            }
+            dc.DrawDrawing(sections);
+        }else DrawSections(dc,map,w,h,zone,index);
         Rect middle=Pixels(map.Bounds("Draw"),w,h);
         double center=middle.X+middle.Width/2,mid=middle.Y+middle.Height/2,span=middle.Width;
         if(zone=="Draw" && map.CanDraw()){
@@ -318,7 +342,7 @@ internal sealed partial class MapView : FrameworkElement {
 internal sealed class Overlay : Window {
     [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h,int index);
     [DllImport("user32.dll")] static extern int SetWindowLongW(IntPtr h,int index,int value);
-    readonly MapView map=new MapView();
+    readonly MapView map=new MapView{CacheSections=true};
     readonly System.Windows.Controls.TextBlock caption=new System.Windows.Controls.TextBlock{FontSize=14,TextAlignment=TextAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(3,6,3,0)};
     public Overlay(){
         WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;
@@ -337,16 +361,23 @@ internal sealed class Overlay : Window {
         caption.FontFamily=(FontFamily)colors["Mono"];
         ((Border)Content).Background=(Brush)colors["Canvas"];
     }
+    public void Dismiss(){
+        Hide();map.Live=null;map.ClearSections();
+    }
     public void Update(string mode,Layout layout,Stroke live,string text){
-        if(mode=="Off"){Hide();return;}
         bool small=mode=="Compact";
+        if(small && IsVisible && map.Compact && caption.Text==text)return;
         map.Compact=small;map.Message=caption.Text=text;
         caption.Visibility=small?Visibility.Collapsed:Visibility.Visible;
         map.Map=layout;map.Live=live;
+        map.InvalidateVisual();
+        if(IsVisible && Width==(small?310:416))return;
         Width=small?310:416;map.Height=small?46:247; Height=map.Height+(small?18:48);
         Rect area=SystemParameters.WorkArea;
         Left=area.Left+(area.Width-Width)/2;Top=area.Bottom-Height-35;
-        map.InvalidateVisual();
+        #if MEMORY
+        Left=-10000;
+        #endif
         if(!IsVisible) Show();
     }
 }

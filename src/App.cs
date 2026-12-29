@@ -12,29 +12,36 @@ using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
 internal partial class App {
+    internal static Application CreateApplication(){
+        // These small windows don't need a persistent GPU rendering context.
+        RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
+        return new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+    }
     [STAThread] static void Main(string[] args){
         bool background=Array.IndexOf(args,"--startup")>=0;
         bool first;
         using(var mutex=new Mutex(true,@"Local\UpTrack.Windows.Local",out first)){
             if(!first){if(!background)MessageBox.Show("UpTrack is already running. Open it from its tray icon.");return;}
             try {
-                var application=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
+                var application=CreateApplication();
                 var controller=new App(Settings.Load());
-                application.MainWindow=controller.window;
-                if(background){
-                    new WindowInteropHelper(controller.window).EnsureHandle();
-                    application.Run();
-                }else application.Run(controller.window);
-                GC.KeepAlive(controller);
+                application.Exit+=(s,e)=>controller.DisposeTray();
+                controller.StartTray();
+                if(!background)controller.ShowSettings();
+                application.Run();
             }catch(Exception ex){MessageBox.Show(ex.GetBaseException().Message,"UpTrack");}
         }
     }
-    readonly Window window;
+    Window window;
+    bool Visible {get{return window!=null && window.IsVisible;}}
+    string feedback="";
+    InputSink sink;
+    readonly Action<int,double,double> touchHandler;
     readonly Settings cfg;
-    readonly MapView view=new MapView();
+    MapView view;
     readonly Touchpad pad=new Touchpad();
     readonly Desktop desktop=new Desktop();
-    readonly Overlay overlay=new Overlay();
+    Overlay overlay;
     readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(20)};
     Forms.NotifyIcon tray;
     bool held,contact,ignore,recordKey,busy,hookOK,registered;
@@ -56,7 +63,13 @@ internal partial class App {
     }
     internal App(Settings settings){
         cfg=settings;layout=cfg.MainLayout;desktop.HoldDown=HoldDown;
+        touchHandler=Touch;
+    }
+    void EnsureEditor(){
+        if(window!=null)return;
+        view=new MapView();
         window=LoadWindow();
+        Text("Device").Text=pad.Description;
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("UpTrack.ico")){
             var icon=new System.Windows.Media.Imaging.IconBitmapDecoder(stream,
                 System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
@@ -83,40 +96,42 @@ internal partial class App {
         ConnectTools();
         window.PreviewKeyDown+=KeyPressed;
         window.IsVisibleChanged+=(s,e)=>UpdateTimer();
-        window.SourceInitialized+=(s,e)=>{
-            var handle=new WindowInteropHelper(window).Handle;
-            HwndSource.FromHwnd(handle).AddHook(Messages);
-            try {pad.Register(handle);registered=true;pad.Scan();}
-            catch(Exception err){pad.Description=err.Message;}
-            Text("Device").Text=pad.Description;
-            if(page<0)Edit();else Guide(page);
-            var trayMenu=new Forms.ContextMenuStrip{ShowImageMargin=false};
-            StyleMenu(trayMenu);
-            trayMenu.Items.Add("Settings",null,(a,b)=>ShowSettings());
-            trayMenu.Items.Add("Pause",null,(a,b)=>{cfg.Enabled=false;Save();Reset();if(page<0) Edit(selection,index);});
-            trayMenu.Items.Add("Quit",null,(a,b)=>window.Close());
-            tray=new Forms.NotifyIcon{Icon=new System.Drawing.Icon(typeof(App),"UpTrack.ico"),Text="UpTrack",ContextMenuStrip=trayMenu,Visible=true};
-            tray.MouseClick+=(a,b)=>{if(b.Button==Forms.MouseButtons.Left)ShowSettings();};
-            timer.Tick+=(a,b)=>Tick(); UpdateTimer();
-        };
-        window.Closed+=(s,e)=>{
-            timer.Stop();desktop.Dispose();overlay.Close();
-            if(tray!=null){tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Icon.Dispose();tray.Dispose();}
-        };
+        window.Closed+=(s,e)=>{if(tray!=null)Application.Current.Shutdown();};
         if(!cfg.Guided) Guide(0);else Edit();
     }
-    void ShowSettings(){window.Show();window.WindowState=WindowState.Normal;window.Activate();}
+    void ShowSettings(){
+        EnsureEditor();
+        Application.Current.MainWindow=window;
+        window.Show();window.WindowState=WindowState.Normal;window.Activate();
+    }
     void WriteSettings(){
-        try{cfg.Save();}catch(Exception e){MessageBox.Show(window,e.Message,"Could not save settings");}
+        try{cfg.Save();}catch(Exception e){MessageBox.Show(e.Message,"Could not save settings");}
     }
     void Say(string message){
-        Text("Feedback").Text=message;
-        view.Message=message;
-        view.InvalidateVisual();
-        if(held && active!=null && active.HasAreas() && page<0 && training==null) overlay.Update(cfg.Overlay,active,stroke,message);
+        feedback=message;
+        if(window!=null){
+            Text("Feedback").Text=message;
+            view.Message=message;
+            view.InvalidateVisual();
+        }
+        if(held && active!=null && active.HasAreas() && page<0 && training==null)UpdateOverlay();
+    }
+    void UpdateOverlay(){
+        if(cfg.Overlay=="Off"){
+            if(overlay!=null && overlay.IsVisible)overlay.Dismiss();
+            return;
+        }
+        if(overlay==null){
+            overlay=new Overlay();
+            var palette=new ResourceDictionary();
+            SetColors(palette,cfg.LightTheme);
+            overlay.ApplyTheme(palette);
+        }
+        overlay.Update(cfg.Overlay,active,stroke,feedback);
     }
     void Refresh(){
         UpdateTimer();
+        if(window==null)return;
         view.Editing=page<0 && training==null && !held;
         if(!view.Editing){view.EndResize();CancelPlacement();}
         view.Map=held && active!=null?active:layout;
@@ -127,7 +142,9 @@ internal partial class App {
     }
     void Reset(){
         held=false;stroke=null;ignore=contact;active=null;
-        desktop.Reset(false);desktop.Dispose();overlay.Hide();Refresh();
+        desktop.Reset(false);desktop.Dispose();
+        if(overlay!=null)overlay.Dismiss();
+        Refresh();
     }
     int HoldKey {get{return cfg.EffectiveKey(pad.FnAvailable);}}
     string HoldName {get{return Desktop.KeyName(HoldKey);}}
@@ -137,7 +154,7 @@ internal partial class App {
     }
     void Poll(){
         bool down=!recordKey && HoldDown() && (page<0 || page>=5)
-                  && (!Practice || window.IsActive);
+                  && (!Practice || (Visible && window.IsActive));
         if(down==held) return;
         if(!down){Reset();return;}
         held=true;ignore=contact;active=layout;
@@ -151,34 +168,35 @@ internal partial class App {
     }
     void UpdateTimer(){
         if(tray==null)return;
-        bool demo=page>=0 && page<5 && window.IsVisible;
+        bool demo=page>=0 && page<5 && Visible;
         var interval=TimeSpan.FromMilliseconds(held || demo?20:80);
         if(timer.Interval!=interval)timer.Interval=interval;
-        timer.IsEnabled=window.IsVisible || !Practice;
+        timer.IsEnabled=Visible || !Practice;
     }
     void Tick(){
         Poll();
         if((DateTime.UtcNow-lastInput).TotalSeconds>1.4 && contact){
             stroke=null;contact=false;ignore=false;desktop.Reset(false);Refresh();
         }
-        if(page>=0 && page<5 && window.IsVisible) Demo();
+        if(page>=0 && page<5 && Visible) Demo();
     }
-    IntPtr Messages(IntPtr hwnd,int msg,IntPtr wp,IntPtr lp,ref bool handled){
+    void Messages(int msg,IntPtr lp){
         if(msg==0xFE){
             int old=HoldKey;
-            Reset();pad.Scan();Text("Device").Text=pad.Description;Refresh();UpdateKeyPicker();
+            Reset();pad.Scan();
+            if(window==null)return;
+            Text("Device").Text=pad.Description;Refresh();UpdateKeyPicker();
             if(old!=HoldKey && page<0)Say("Hold "+HoldName+" to use the pad");
         }
         if(msg==0xFF){
-            if(!window.IsVisible && Practice)return IntPtr.Zero;
+            if(!Visible && Practice)return;
             bool before=pad.FnDown;
-            pad.Input(lp,Touch);
+            pad.Input(lp,touchHandler);
             if(before!=pad.FnDown){
                 if(recordKey && pad.FnDown)ChooseKey(Settings.Fn);
                 else Poll();
             }
         }
-        return IntPtr.Zero;
     }
     void Touch(int kind,double x,double y){
         Poll();
@@ -203,7 +221,7 @@ internal partial class App {
             if(action!=null) Dispatch(action.Action,action.Name,done.Map);
             else if(done.Zone=="Draw" && done.Moved)Say("Shape not recognized");
             else if(done.Map.IsRow(done.Zone))Say("Selection canceled");
-            else Say(Text("Feedback").Text);
+            else Say(feedback);
             return;
         }
         if(!wasDown){
@@ -213,13 +231,13 @@ internal partial class App {
         if(stroke==null)return;
         BindingAction step=stroke.Update(x,y);
         if(cfg.Block && (stroke.Captures || training!=null))desktop.Guard(stroke.Zone!="Draw" || stroke.Moved);
-        Refresh();
+        if(Visible)Refresh();
         if(step!=null) Dispatch(step,"",active);
         else if(active.IsRow(stroke.Zone)){
             Say(stroke.Selected>=0?active.Items(stroke.Zone)[stroke.Selected].Name+"  /  lift to select":"Lift to cancel");
         }else if(!wasDown){
             Say(stroke.Zone=="Draw"?"Drawing…":stroke.Zone+" slider  /  "+(stroke.Captures?"slide to adjust":"off"));
-        }else if(page<0 && training==null)overlay.Update(cfg.Overlay,active,stroke,Text("Feedback").Text);
+        }else if(page<0 && training==null)UpdateOverlay();
     }
     async void Dispatch(BindingAction a,string title,Layout m){
         string label=title==""?a.ToString():title+"  /  "+a;

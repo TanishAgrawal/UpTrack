@@ -162,7 +162,17 @@ class Tests {
             bool rejected=false;
             try{Desktop.Validate(new BindingAction("Open website"){Value="file:///C:/test"});}catch(ArgumentException){rejected=true;}
             Check(rejected,"Reject non-web protocols");
-            var app=new Application();
+            var app=App.CreateApplication();
+            var background=new App(new TestSettings{Guided=true,Enabled=true,Overlay="Off",Block=false});
+            background.TestTray();
+            var slider=new Stroke(new Layout(),.95,.8,false);
+            var drawing=new Stroke(new Layout(),.5,.5,true);
+            for(int i=0;i<3000;i++){
+                double y=.2+.6*(i%100)/100;
+                slider.Update(.95,y);drawing.Update(.5,y);
+            }
+            Check(slider.Path.Count==2 && slider.Moved && slider.Path[0].Y==.8,"Sliders retain only start and latest contact");
+            Check(drawing.Path.Count==1500 && drawing.Path[0].Y==.5,"Long drawings retain a bounded recognition trace");
             var controller=new App(new TestSettings());
             controller.TestUi();
             try{Console.WriteLine("Audio readback "+Media.Audio(0));}catch(Exception e){Console.WriteLine("Audio unavailable: "+e.Message);}
@@ -235,7 +245,27 @@ internal sealed partial class MapView {
     }
 }
 internal partial class App {
+    public void TestTray(){
+        Tests.Check(window==null && view==null && overlay==null,"Tray starts without editor or overlay");
+        var input=new InputSink(this);
+        try{
+            pad.Register(input.Handle);
+            Messages(0xFE,IntPtr.Zero);
+            Tests.Check(input.Handle!=IntPtr.Zero && window==null,"Raw input registration and device changes before opening settings");
+        }finally{input.DestroyHandle();}
+        held=hookOK=true;active=layout;
+        ProcessContact(1,.01,.08);ProcessContact(0,0,0);
+        Tests.Check(feedback.Contains("Unassigned") && window==null && overlay==null,"Tray handles an unassigned button without UI");
+        Pause();
+        Tests.Check(!held && !cfg.Enabled && window==null && !desktop.Freeze,"Pause before opening settings releases capture");
+        EnsureEditor();
+        var original=window;
+        EnsureEditor();
+        Tests.Check(window==original && view!=null && !cfg.Enabled,"Create editor once, preserving pause");
+        window.Close();
+    }
     public void TestUi(){
+        EnsureEditor();
         var content=(FrameworkElement)window.Content;
         Action<string> render=name=>{
             content.Measure(new Size(986,646));content.Arrange(new Rect(0,0,986,646));content.UpdateLayout();

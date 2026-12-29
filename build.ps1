@@ -1,4 +1,4 @@
-param([switch]$Test)
+param([switch]$Test, [ValidateSet('Full map','Compact','Off')][string]$Measure)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -8,7 +8,12 @@ try {
     New-Item -ItemType Directory -Force -Path bin | Out-Null
     $src = @((Get-ChildItem src -Filter *.cs).FullName)
     $flags = @('/nologo','/win32icon:src\UpTrack.ico','/resource:src\UpTrack.ico,UpTrack.ico','/platform:x64','/optimize+','/codepage:65001','/warnaserror+')
-    if ($Test) {
+    if ($Measure) {
+        & "$fx\csc.exe" @flags @refs /define:MEMORY /target:exe /main:Memory /resource:src\Settings.xaml,Settings.xaml /out:bin\Memory.exe @src tests\Memory.cs
+        if ($LASTEXITCODE) {throw "Memory build failed"}
+        & .\bin\Memory.exe $Measure
+        if ($LASTEXITCODE) {throw "Memory check failed"}
+    } elseif ($Test) {
         & "$fx\csc.exe" @flags @refs /target:exe /main:Tests /resource:src\Settings.xaml,Settings.xaml /out:bin\Tests.exe @src tests\Tests.cs
         if ($LASTEXITCODE) {throw "Test build failed"}
         & .\bin\Tests.exe
@@ -26,7 +31,3 @@ try {
         [UpTrackBuild.Shell]::SHChangeNotify(0x2000, 0x0005, "$PSScriptRoot\bin\UpTrack.exe", [IntPtr]::Zero)
     }
 } finally { Pop-Location }
-
-
-
-

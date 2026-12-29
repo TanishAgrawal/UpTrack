@@ -10,9 +10,8 @@ internal partial class App {
         brush.Freeze();
         return brush;
     }
-    void ApplyTheme(){
-        bool light=cfg.LightTheme;
-        var colors=window.Resources;
+    static void SetColors(ResourceDictionary colors,bool light){
+        colors["Mono"]=new FontFamily("Consolas");
         colors["Canvas"]=light?Tone(250):Tone(13);
         colors["Paper"]=light?Tone(237):Tone(22);
         colors["Surface"]=light?Tone(245):Tone(36);
@@ -24,8 +23,13 @@ internal partial class App {
         colors["PadLine"]=light?Tone(167):Tone(80);
         colors["PadCell"]=light?Tone(220):Tone(45);
         colors["Halo"]=light?Tone(0,48):Tone(216,56);
+    }
+    void ApplyTheme(){
+        bool light=cfg.LightTheme;
+        var colors=window.Resources;
+        SetColors(colors,light);
         view.ApplyTheme(colors);
-        overlay.ApplyTheme(colors);
+        if(overlay!=null)overlay.ApplyTheme(colors);
         var button=Btn("Theme");
         button.Content=light?"\uE708":"\uE706";
         string label=light?"Switch to dark theme":"Switch to light theme";
@@ -46,7 +50,9 @@ internal partial class App {
         public override DrawingColor MenuBorder {get{return Get("Edge");}}
     }
     void StyleMenu(Forms.ContextMenuStrip menu){
-        var colors=new MenuColors(window.Resources);
+        var palette=new ResourceDictionary();
+        SetColors(palette,cfg.LightTheme);
+        var colors=new MenuColors(palette);
         menu.Renderer=new Forms.ToolStripProfessionalRenderer(colors);
         menu.ForeColor=colors.Get("Ink");
     }

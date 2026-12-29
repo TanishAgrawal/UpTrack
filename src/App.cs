@@ -15,8 +15,8 @@ internal partial class App {
     [STAThread] static void Main(string[] args){
         bool background=Array.IndexOf(args,"--startup")>=0;
         bool first;
-        using(var mutex=new Mutex(true,@"Local\Trackpad.Windows.Local",out first)){
-            if(!first){if(!background)MessageBox.Show("Trackpad is already running. Open it from its tray icon.");return;}
+        using(var mutex=new Mutex(true,@"Local\UpTrack.Windows.Local",out first)){
+            if(!first){if(!background)MessageBox.Show("UpTrack is already running. Open it from its tray icon.");return;}
             try {
                 var application=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
                 var controller=new App(Settings.Load());
@@ -26,7 +26,7 @@ internal partial class App {
                     application.Run();
                 }else application.Run(controller.window);
                 GC.KeepAlive(controller);
-            }catch(Exception ex){MessageBox.Show(ex.GetBaseException().Message,"Trackpad");}
+            }catch(Exception ex){MessageBox.Show(ex.GetBaseException().Message,"UpTrack");}
         }
     }
     readonly Window window;
@@ -57,7 +57,7 @@ internal partial class App {
     internal App(Settings settings){
         cfg=settings;layout=cfg.MainLayout;desktop.HoldDown=HoldDown;
         window=LoadWindow();
-        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Trackpad.ico")){
+        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("UpTrack.ico")){
             var icon=new System.Windows.Media.Imaging.IconBitmapDecoder(stream,
                 System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
                 System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
@@ -95,7 +95,7 @@ internal partial class App {
             trayMenu.Items.Add("Settings",null,(a,b)=>ShowSettings());
             trayMenu.Items.Add("Pause",null,(a,b)=>{cfg.Enabled=false;Save();Reset();if(page<0) Edit(selection,index);});
             trayMenu.Items.Add("Quit",null,(a,b)=>window.Close());
-            tray=new Forms.NotifyIcon{Icon=new System.Drawing.Icon(typeof(App),"Trackpad.ico"),Text="Trackpad",ContextMenuStrip=trayMenu,Visible=true};
+            tray=new Forms.NotifyIcon{Icon=new System.Drawing.Icon(typeof(App),"UpTrack.ico"),Text="UpTrack",ContextMenuStrip=trayMenu,Visible=true};
             tray.MouseClick+=(a,b)=>{if(b.Button==Forms.MouseButtons.Left)ShowSettings();};
             timer.Tick+=(a,b)=>Tick(); UpdateTimer();
         };
@@ -258,7 +258,7 @@ internal partial class App {
         if(keyInfo==null)return;
         keyInfo.Text=cfg.Key!=Settings.Fn?"":pad.FnAvailable
             ?"Fn is available. Hold it while using the pad."
-            :"Fn is not reported by this keyboard. Trackpad uses Right Ctrl instead.";
+            :"Fn is not reported by this keyboard. UpTrack uses Right Ctrl instead.";
         keyInfo.Visibility=keyInfo.Text==""?Visibility.Collapsed:Visibility.Visible;
     }
     void PickKey(StackPanel host){
@@ -331,7 +331,7 @@ internal partial class App {
             "Start with one finger near the left edge for brightness or the right for volume. Slide up or down. The bottom starts off.\n\nSelect a slider to change its actions. Drag the centered handle to resize it.",
             "Slide across the top bar and lift on a button to choose it. Slide below the bar to cancel.\n\nDrag buttons onto a side to add them. Select a button to change its label and action.",
             "Draw in the middle and lift. Circle starts unassigned. Drag a shape to the middle and trace it three times to teach it.\n\nOnly the examples you teach are saved on this PC.",
-            "Trackpad prefers Fn. You can pick a different hold key here or in Settings. Regular keys still reach the focused app.",
+            "UpTrack prefers Fn. You can pick a different hold key here or in Settings. Regular keys still reach the focused app.",
             "Hold your key before touching the pad. Try the right edge, the top row and a circle. Watch the dot and the result on the left.\n\nActions are off. During a gesture, the pointer and accidental taps are blocked. A connected mouse can pause too.",
             "Select any control to edit or disable it. Drag tools onto the pad to add more.\n\nEnable activates assigned actions. You can also customize in practice mode first."
         };

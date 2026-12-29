@@ -44,21 +44,30 @@ public class Settings {
     // Older settings keep extra layouts after the default. Preserve them on save.
     public List<Layout> Layouts=new List<Layout>{new Layout()};
     internal Layout MainLayout {get{return Layouts[0];} set{Layouts[0]=value;}}
-    public static readonly string FilePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Trackpad","settings.json");
+    public static readonly string FilePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"UpTrack","settings.json");
     public static T Copy<T>(T model){
         var js=new JavaScriptSerializer();
         return js.Deserialize<T>(js.Serialize(model));
     }
     public static Settings Parse(string json){
         var s=new JavaScriptSerializer().Deserialize<Settings>(json);
-        if(s==null || s.Layouts==null || s.Layouts.Count==0 || s.MainLayout==null || s.MainLayout.Buttons==null || s.MainLayout.Shapes==null) throw new InvalidDataException("Incomplete trackpad settings.");
+        if(s==null || s.Layouts==null || s.Layouts.Count==0 || s.MainLayout==null || s.MainLayout.Buttons==null || s.MainLayout.Shapes==null) throw new InvalidDataException("Incomplete UpTrack settings.");
         if(s.Key==0 || (s.KeyVersion==0 && (s.Key==0xA4 || s.Key==0x12)))s.Key=Fn;
         s.KeyVersion=1;
         s.MainLayout.PrepareSizes();
         return s;
     }
     public static Settings Load(){
-        return File.Exists(FilePath)?Parse(File.ReadAllText(FilePath)):new Settings();
+        var old=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Trackpad","settings.json");
+        return LoadFrom(FilePath,old);
+    }
+    internal static Settings LoadFrom(string path,string old){
+        if(File.Exists(path))return Parse(File.ReadAllText(path));
+        if(!File.Exists(old))return new Settings();
+        var settings=Parse(File.ReadAllText(old));
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.Copy(old,path,false);
+        return settings;
     }
     public virtual void Save(){
         KeyVersion=1;

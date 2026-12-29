@@ -113,7 +113,20 @@ class Tests {
             }
             Layout m=new Layout();
             CheckSizes();CheckCoverage();
-            Check(Startup.Command(@"C:\My Apps\Trackpad.exe")=="\"C:\\My Apps\\Trackpad.exe\" --startup","Quote startup executable paths");
+            string folder=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+            Directory.CreateDirectory(folder);
+            string old=Path.Combine(folder,"previous.json"),current=Path.Combine(folder,"UpTrack","settings.json");
+            try{
+                File.WriteAllText(old,new JavaScriptSerializer().Serialize(new Settings{Guided=true}));
+                Check(Settings.LoadFrom(current,old).Guided && File.Exists(old) && File.Exists(current),"Import legacy preferences without deleting them");
+                File.WriteAllText(old,"{}");
+                Check(Settings.LoadFrom(current,old).Guided,"Use existing UpTrack preferences first");
+            }finally{
+                File.Delete(old);File.Delete(current);
+                if(Directory.Exists(Path.GetDirectoryName(current)))Directory.Delete(Path.GetDirectoryName(current));
+                Directory.Delete(folder);
+            }
+            Check(Startup.Command(@"C:\My Apps\UpTrack.exe")=="\"C:\\My Apps\\UpTrack.exe\" --startup","Quote startup executable paths");
             Settings s=Settings.Copy(new Settings());
             Check(s.Key==Settings.Fn && !s.Enabled && !s.Guided && s.Block && s.Overlay=="Full map","First launch preferences");
             Check(s.EffectiveKey(true)==Settings.Fn && Desktop.KeyName(s.EffectiveKey(true))=="Fn","Fn selected on reporting keyboards");
@@ -228,7 +241,7 @@ internal partial class App {
             content.Measure(new Size(986,646));content.Arrange(new Rect(0,0,986,646));content.UpdateLayout();
             var bmp=new RenderTargetBitmap(986,646,96,96,PixelFormats.Pbgra32);
             bmp.Render(content);
-            if(name!=null && Environment.GetEnvironmentVariable("TRACKPAD_RENDER")=="1"){
+            if(name!=null && Environment.GetEnvironmentVariable("UPTRACK_RENDER")=="1"){
                 var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));
                 using(var file=File.Create("bin/"+name+".png"))encoder.Save(file);
             }

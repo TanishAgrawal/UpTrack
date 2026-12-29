@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 internal static class Startup {
     const string Run=@"Software\Microsoft\Windows\CurrentVersion\Run";
-    const string Name="TrackpadTransform";
+    const string Name="UpTrack";
     internal static string Command(string path){
         return "\""+path+"\" --startup";
     }

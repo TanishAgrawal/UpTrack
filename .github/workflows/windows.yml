@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag (e.g. v0.1.0). Leave blank for a test build.'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -19,11 +24,11 @@ jobs:
       - run: .\build.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: Trackpad-x64
-          path: bin/Trackpad.exe
+          name: UpTrack-x64
+          path: bin/UpTrack.exe
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && inputs.version != '')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -31,7 +36,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Trackpad-x64
-      - run: gh release create "$GITHUB_REF_NAME" Trackpad.exe --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          name: UpTrack-x64
+      - run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release create "$VERSION" UpTrack.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "UpTrack $VERSION" --notes "Your trackpad, upgraded. Download UpTrack.exe below for Windows 11 x64."
         env:
+          VERSION: ${{ inputs.version || github.ref_name }}
           GH_TOKEN: ${{ github.token }}

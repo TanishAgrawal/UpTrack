@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 
 internal partial class App {
-    const string DragFormat="Trackpad.Control";
+    const string DragFormat="UpTrack.Control";
     string tool,previousHint,previousFeedback,target,problem;
     int insertion;
     bool reordering;

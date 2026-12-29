@@ -3,3 +3,6 @@ obj/
 *.user
 *.pdb
 *.local.json
+brag-output/composition/
+brag-output/*.md
+brag-output/share-copy.txt

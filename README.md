@@ -4,6 +4,10 @@
 
 Hold a key to turn your touchpad into a set of sliders, buttons and custom gestures. Release it to point normally.
 
+[![UpTrack demo showing Fn, volume, brightness and a custom circle gesture for playback](brag-output/UpTrack.gif)](brag-output/brag.mp4)
+
+[Watch with sound · 15 seconds](brag-output/brag.mp4) · Music by [Sascha Ende](https://ende.app/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), excerpt with fade)
+
 ## Get started
 
 1. Download **UpTrack.exe** from [Releases](https://github.com/TanishAgrawal/UpTrack/releases/latest), keep it in a permanent folder and run it. No installer is needed.

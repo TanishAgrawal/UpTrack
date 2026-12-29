@@ -272,7 +272,8 @@ internal partial class App {
     TextBlock keyInfo;
     void UpdateKeyPicker(){
         if(keyPicker==null)return;
-        keyPicker.Content=recordKey?"Press a key or Esc to cancel":HoldName;
+        keyPicker.Content=recordKey?"Listening…":HoldName;
+        keyPicker.ToolTip=recordKey?"Press a key or Esc to cancel":"Change hold key";
         if(keyInfo==null)return;
         keyInfo.Text=cfg.Key!=Settings.Fn?"":pad.FnAvailable
             ?"Fn is available. Hold it while using the pad."
@@ -287,8 +288,6 @@ internal partial class App {
             CancelPlacement();Reset();UpdateKeyPicker();
             Text("Hint").Text="Press a key to select it. Esc cancels.";
         });
-        if(cfg.Key!=Settings.Fn)AddButton(row,"Use Fn",()=>ChooseKey(Settings.Fn));
-        keyPicker.ToolTip="Change hold key";
         keyInfo=page>=0?Note(host,""):null;
         UpdateKeyPicker();
     }
@@ -349,7 +348,7 @@ internal partial class App {
             "Start with one finger near the left edge for brightness or the right for volume. Slide up or down. The bottom starts off.\n\nSelect a slider to change its actions. Drag the centered handle to resize it.",
             "Slide across the top bar and lift on a button to choose it. Slide below the bar to cancel.\n\nDrag buttons onto a side to add them. Select a button to change its label and action.",
             "Draw in the middle and lift. Circle starts unassigned. Drag a shape to the middle and trace it three times to teach it.\n\nOnly the examples you teach are saved on this PC.",
-            "UpTrack prefers Fn. You can pick a different hold key here or in Settings. Regular keys still reach the focused app.",
+            "Click the current key, then press the key you want to hold. Esc cancels. Regular keys still reach the focused app.",
             "Hold your key before touching the pad. Try the right edge, the top row and a circle. Watch the dot and the result on the left.\n\nActions are off. During a gesture, the pointer and accidental taps are blocked. A connected mouse can pause too.",
             "Select any control to edit or disable it. Drag tools onto the pad to add more.\n\nEnable activates assigned actions. You can also customize in practice mode first."
         };

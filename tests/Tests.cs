@@ -291,8 +291,19 @@ internal partial class App {
         Tests.Check(Text("KeyLabel").Text=="Right Ctrl" && keyPicker.Content.ToString()=="Right Ctrl" && keyInfo==null,
             "Map and settings both show the active fallback");
         keyPicker.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Tests.Check(recordKey && keyPicker.Content.ToString().Contains("Esc"),"Hold key picker shows listening state");
-        ChooseKey(0xA4);
+        Tests.Check(recordKey && keyPicker.Content.ToString()=="Listening…","Hold key picker shows listening state");
+        using(var source=new HwndSource(new HwndSourceParameters("Key picker test"){WindowStyle=0})){
+            Action<System.Windows.Input.Key> pressKey=key=>{
+                var args=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,source,0,key);
+                args.RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent;
+                window.RaiseEvent(args);
+                Tests.Check(args.Handled && !recordKey,"Picker consumes "+key+" and stops listening");
+            };
+            pressKey(System.Windows.Input.Key.LeftAlt);
+            Tests.Check(((StackPanel)keyPicker.Parent).Children.Count==1,"Only one hold key control after reassignment");
+            keyPicker.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            pressKey(System.Windows.Input.Key.Escape);
+        }
         Tests.Check(Text("KeyLabel").Text=="LeftAlt" && keyPicker.Content.ToString()=="LeftAlt" && keyInfo==null,"Manual hold key selection");
         Undo();
         Tests.Check(cfg.Key==Settings.Fn && Text("KeyLabel").Text=="Right Ctrl","Undo restores Fn preference and active fallback");
